@@ -29,7 +29,7 @@ if (IS_MAC || IS_BSD) {
   process.env.PATH = [...extra, ...(process.env.PATH || '').split(':')].filter((v, i, a) => v && a.indexOf(v) === i).join(':');
 }
 
-if (!IS_WIN && !IS_MAC && typeof app.setDesktopName === 'function') {
+if (IS_BSD && typeof app.setDesktopName === 'function') {
   app.setDesktopName('gitpolvo.desktop');
 }
 
@@ -1056,8 +1056,9 @@ ipcMain.handle('shell:terminal', (_e, cwd) => {
     null;
   const candidates = [
     process.env.TERMINAL,
-    desktopTerminal,
+    // o padrão escolhido pelo usuário (Debian/Ubuntu) vem antes do terminal do ambiente
     'x-terminal-emulator',
+    desktopTerminal,
     'mate-terminal',
     'gnome-terminal',
     'konsole',
@@ -1149,7 +1150,8 @@ ipcMain.handle('app:whatsNew', () => {
 // Nada é baixado sem o usuário pedir: o app só avisa que existe versão nova.
 // Windows e Linux (AppImage/.deb/.rpm) usam o electron-updater com os
 // releases do GitHub. No macOS sem assinatura de código a instalação
-// automática não é permitida, então o aviso abre a página de download.
+// automática não é permitida, então o aviso abre a página de download. Nos BSDs
+// o electron-updater não tem suporte e vale o mesmo aviso.
 const UPDATE_REPO = 'leoomartinelli/gitpolvo';
 const updater = { lib: null, info: null, manualOnly: IS_MAC || IS_BSD, installing: false };
 

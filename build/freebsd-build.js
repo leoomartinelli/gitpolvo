@@ -149,11 +149,27 @@ function desktopEntry({ execPath, iconValue }) {
   ].join('\n');
 }
 
+// O package.json fica parado em x.y.0 e o número real só é aplicado no CI. Num
+// clone, usa a última tag de release para o pacote não nascer desatualizado.
+function defaultVersion(pkgVersion, rootDir = ROOT) {
+  // sem .git próprio (tarball do Ports), o git acharia as tags de outro repositório
+  if (!fs.existsSync(path.join(rootDir, '.git'))) return pkgVersion;
+  const r = spawnSync('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'], { cwd: rootDir, encoding: 'utf8' });
+  const m = r.status === 0 && /^v(\d+)\.(\d+)\.(\d+)$/.exec(r.stdout.trim());
+  if (!m) return pkgVersion;
+  const tag = m.slice(1).map(Number);
+  const cur = pkgVersion.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (tag[i] !== cur[i]) return tag[i] > cur[i] ? tag.join('.') : pkgVersion;
+  }
+  return pkgVersion;
+}
+
 function buildStage({ destdir = '', prefix, bindir, datadir, electronCmd = '', isPort = false, versionOverride = '' }) {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  const effectiveVersion = versionOverride || pkg.version;
+  const effectiveVersion = versionOverride || defaultVersion(pkg.version);
   const overrides = {};
-  if (versionOverride && versionOverride !== pkg.version) {
+  if (effectiveVersion !== pkg.version) {
     overrides['package.json'] = JSON.stringify({ ...pkg, version: effectiveVersion }, null, 2) + '\n';
   }
 
@@ -210,8 +226,10 @@ function buildStage({ destdir = '', prefix, bindir, datadir, electronCmd = '', i
 }
 
 function queryPkgDep(pkgName, fallbackOrigin, fallbackVersion) {
-  const r = spawnSync('/usr/sbin/pkg', ['query', '%o %v', pkgName], { encoding: 'utf8' });
-  if (r.status === 0 && r.stdout.trim()) {
+  // instalado na máquina; senão (ex.: CI, sem Electron), o catálogo do repositório
+  for (const cmd of ['query', 'rquery']) {
+    const r = spawnSync('/usr/sbin/pkg', [cmd, '%o %v', pkgName], { encoding: 'utf8' });
+    if (r.status !== 0 || !r.stdout.trim()) continue;
     const [origin, version] = r.stdout.trim().split(/\s+/);
     if (origin && version) return { origin, version };
   }
@@ -347,7 +365,6 @@ function uninstallUser() {
   const home = os.homedir();
   const targets = [
     path.join(home, 'bin', 'gitpolvo'),
-    path.join(home, '.local', 'bin', 'gitpolvo'),
     path.join(home, '.local', 'share', 'gitpolvo'),
     path.join(home, '.local', 'share', 'applications', 'gitpolvo.desktop'),
     path.join(home, '.local', 'share', 'icons', 'hicolor', '512x512', 'apps', 'gitpolvo.png'),
@@ -410,4 +427,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { fileIntegrity, packAsar, launcherScript, desktopEntry, buildStage, buildFreebsdPkg };
+module.exports = { fileIntegrity, packAsar, launcherScript, desktopEntry, defaultVersion, buildStage, buildFreebsdPkg };

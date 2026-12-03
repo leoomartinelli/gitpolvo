@@ -43,6 +43,7 @@ O GitPolvo usa o `git` do sistema, então ele precisa estar instalado.
 | **Fedora / RHEL / openSUSE** | `gitpolvo-<versão>.x86_64.rpm` | `sudo dnf install ./gitpolvo-<versão>.x86_64.rpm` |
 | **Qualquer Linux** | `GitPolvo-<versão>-x86_64.AppImage` | `chmod +x GitPolvo-*.AppImage` e execute |
 | **Linux (manual)** | `GitPolvo-<versão>-x64.tar.gz` | Extraia e execute `gitpolvo` |
+| **FreeBSD / GhostBSD** 15 | `gitpolvo-<versão>.pkg` | `sudo pkg install electron45 git desktop-file-utils hicolor-icon-theme` e depois `sudo pkg add ./gitpolvo-<versão>.pkg` |
 
 ### Avisos na primeira execução
 
@@ -67,6 +68,7 @@ O GitPolvo verifica se há versão nova ao abrir e a cada 4 horas. Quando há, a
 - **Windows e Linux** (`.exe`, `.deb`, `.rpm`, AppImage): o app baixa e instala a atualização ao clicar em *Atualizar*.
   No `.deb`/`.rpm` o sistema pede a senha de administrador para instalar.
 - **macOS**: como o app não é assinado pela Apple, o aviso abre a página de download da nova versão.
+- **FreeBSD / GhostBSD**: o `.pkg` não verifica sozinho; use **Ajuda → Verificar atualizações**, que abre a página de download.
 
 ## Atalhos
 

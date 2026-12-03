@@ -13,6 +13,10 @@
 
 # Novidades
 
+## GitPolvo no FreeBSD e no GhostBSD
+
+- O GitPolvo agora roda no FreeBSD e no GhostBSD 15, com pacote .pkg na página de downloads. Contribuição de Mauricio Nunes (@mbnunes)
+
 ## Branch atual à esquerda no grafo
 
 - A branch em que você está passa a ser a linha principal do grafo, à esquerda, com as fotos dos autores. A main e as outras branches vão para as colunas da direita
