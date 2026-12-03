@@ -101,6 +101,7 @@ Gerar instaladores localmente:
 npm run dist:linux   # .deb, .rpm, AppImage e .tar.gz
 npm run dist:win     # instalador .exe (no Windows)
 npm run dist:mac     # .dmg e .zip (no macOS)
+npm run pkg:freebsd  # pacote .pkg (no FreeBSD/GhostBSD, requer electron via pkg)
 ```
 
 ### Estrutura

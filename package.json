@@ -13,8 +13,13 @@
   },
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/*.test.js",
     "dist": "electron-builder --publish never",
     "dist:linux": "electron-builder --linux --publish never",
+    "dist:freebsd": "node build/freebsd-build.js",
+    "pkg:freebsd": "node build/freebsd-build.js --pkg",
+    "install:freebsd": "node build/freebsd-build.js --install-user",
+    "uninstall:freebsd": "node build/freebsd-build.js --uninstall-user",
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "icon": "electron build/render-icon.js"
