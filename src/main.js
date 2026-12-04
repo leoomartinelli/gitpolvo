@@ -20,12 +20,17 @@ const { linuxUpdateScript } = require('./linux-update');
 
 const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
+const IS_BSD = process.platform === 'freebsd' || process.platform === 'openbsd' || process.platform === 'netbsd';
 
-// Apps abertos pelo Finder recebem um PATH mínimo; inclui os locais usuais do
-// git/gh instalados via Homebrew.
-if (IS_MAC) {
-  const extra = ['/opt/homebrew/bin', '/usr/local/bin'];
+// Apps abertos pelo menu/Finder podem receber um PATH mínimo; inclui os locais
+// usuais do git/gh instalados via Homebrew (macOS) ou pkg/ports (BSD).
+if (IS_MAC || IS_BSD) {
+  const extra = IS_MAC ? ['/opt/homebrew/bin', '/usr/local/bin'] : ['/usr/local/bin'];
   process.env.PATH = [...extra, ...(process.env.PATH || '').split(':')].filter((v, i, a) => v && a.indexOf(v) === i).join(':');
+}
+
+if (IS_BSD && typeof app.setDesktopName === 'function') {
+  app.setDesktopName('gitpolvo.desktop');
 }
 
 // AppImage roda de um ponto de montagem "nosuid", então o helper setuid do
@@ -316,7 +321,7 @@ function askpassEnv() {
     GIT_TERMINAL_PROMPT: '0',
     GIT_OPTIONAL_LOCKS: '0',
     // mensagens do git em inglês (o app interpreta algumas delas)
-    LC_ALL: process.platform === 'linux' ? 'C.UTF-8' : 'en_US.UTF-8',
+    LC_ALL: process.platform === 'linux' || IS_BSD ? 'C.UTF-8' : 'en_US.UTF-8',
     GIT_ASKPASS: askpass.script,
     SSH_ASKPASS: askpass.script,
     SSH_ASKPASS_REQUIRE: 'force',
@@ -1042,9 +1047,19 @@ ipcMain.handle('shell:terminal', (_e, cwd) => {
     wt.unref();
     return;
   }
+  const desktop = String(process.env.XDG_CURRENT_DESKTOP || process.env.DESKTOP_SESSION || '').toUpperCase();
+  const desktopTerminal =
+    desktop.includes('MATE') ? 'mate-terminal' :
+    desktop.includes('XFCE') ? 'xfce4-terminal' :
+    desktop.includes('KDE') ? 'konsole' :
+    desktop.includes('GNOME') ? 'gnome-terminal' :
+    null;
   const candidates = [
     process.env.TERMINAL,
+    // o padrão escolhido pelo usuário (Debian/Ubuntu) vem antes do terminal do ambiente
     'x-terminal-emulator',
+    desktopTerminal,
+    'mate-terminal',
     'gnome-terminal',
     'konsole',
     'xfce4-terminal',
@@ -1052,7 +1067,7 @@ ipcMain.handle('shell:terminal', (_e, cwd) => {
     'alacritty',
     'kitty',
     'xterm',
-  ].filter(Boolean);
+  ].filter((v, i, a) => v && a.indexOf(v) === i);
   const tryNext = (i) => {
     if (i >= candidates.length) return;
     const child = spawn(candidates[i], [], { cwd, detached: true, stdio: 'ignore' });
@@ -1135,9 +1150,10 @@ ipcMain.handle('app:whatsNew', () => {
 // Nada é baixado sem o usuário pedir: o app só avisa que existe versão nova.
 // Windows e Linux (AppImage/.deb/.rpm) usam o electron-updater com os
 // releases do GitHub. No macOS sem assinatura de código a instalação
-// automática não é permitida, então o aviso abre a página de download.
+// automática não é permitida, então o aviso abre a página de download. Nos BSDs
+// o electron-updater não tem suporte e vale o mesmo aviso.
 const UPDATE_REPO = 'leoomartinelli/gitpolvo';
-const updater = { lib: null, info: null, manualOnly: IS_MAC, installing: false };
+const updater = { lib: null, info: null, manualOnly: IS_MAC || IS_BSD, installing: false };
 
 function linuxPackageKind() {
   if (process.env.APPIMAGE) return 'appimage';
@@ -1205,6 +1221,7 @@ function newerThan(a, b) {
 }
 
 async function checkForUpdates(manual) {
+  if (!manual && process.env.POLVO_NO_AUTO_UPDATE === '1') return;
   if (!app.isPackaged) {
     if (manual) sendUpdate({ state: 'dev' });
     return;

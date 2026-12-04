@@ -1,7 +1,7 @@
 name: Build e release
 
 # Cada push na main gera uma versão nova (1.1.<número da execução>), monta os
-# instaladores de Linux, Windows e macOS e publica um Release no GitHub. Os apps
+# instaladores de Linux, Windows, macOS e FreeBSD e publica um Release no GitHub. Os apps
 # instalados consultam esse Release e oferecem a atualização ao usuário.
 # Em pull requests os instaladores são só compilados, sem publicar.
 
@@ -81,8 +81,40 @@ jobs:
             dist/*.blockmap
             dist/latest*.yml
 
+  # O GitHub não tem runner FreeBSD: o .pkg é gerado numa VM dentro do Ubuntu.
+  # Se a VM falhar, a release dos outros sistemas sai mesmo assim, sem o .pkg.
+  build-freebsd:
+    needs: version
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Testar e gerar o .pkg
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: '15.1'
+          prepare: pkg install -y node git
+          run: |
+            set -e
+            node --test test/freebsd-build.test.js
+            node build/freebsd-build.js --pkg --electron=/usr/local/bin/electron45 --version=${{ needs.version.outputs.version }}
+            pkg info -F dist/*.pkg
+            pkg info -d -F dist/*.pkg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitpolvo-FreeBSD
+          if-no-files-found: error
+          path: dist/*.pkg
+
   release:
-    needs: [version, build]
+    needs: [version, build, build-freebsd]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
